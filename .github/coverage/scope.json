@@ -1,0 +1,10 @@
+{
+  "scope": {
+    "src/domain/foundations.ts": "module",
+    "src/domain/game.ts": "module",
+    "src/domain/projection.ts": "module",
+    "src/main.ts": "module",
+    "src/render.ts": "module"
+  },
+  "emitFallback": true
+}

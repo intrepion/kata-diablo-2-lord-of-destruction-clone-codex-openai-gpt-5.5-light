@@ -21,3 +21,10 @@ test('a translated non-default camera maps clicks back to the same tile',()=>{
  assert.deepEqual(screen,{x:440,y:210});
  assert.deepEqual(screenToWorld(screen,camera),world);
 });
+
+
+test('default projection round-trips negative and fractional coordinates',async()=>{
+ const {worldToScreen,screenToWorld}=await import('../../../src/domain/projection.ts');
+ const p={x:-2.5,y:4.25};
+ assert.deepEqual(screenToWorld(worldToScreen(p)),p);
+});

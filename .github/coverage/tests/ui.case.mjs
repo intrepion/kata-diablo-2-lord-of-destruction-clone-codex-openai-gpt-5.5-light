@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultCamera,worldToScreen} from '../../../src/domain/projection.ts';
-import {createGameState} from '../../../src/domain/game.ts';
+import {createGameState,createLootDrop} from '../../../src/domain/game.ts';
 
 test('restores a saved keeper and wires movement, travel, inventory, and new run',async()=>{
- const initial={...createGameState().player,gold:95};
+ const plain={...createLootDrop(101,'helm'),affixes:[]};
+ const initial={...createGameState().player,gold:95,skillPoints:1,
+  inventory:[{item:plain,x:0,y:0}]};
  let saved=JSON.stringify(initial), frame;
  const calls=[], win={};
  const ids=new Map();
@@ -36,10 +38,34 @@ test('restores a saved keeper and wires movement, travel, inventory, and new run
  assert.match(get('gold').textContent,/Gold 95/);
  click('buy-potion');tick(1100);
  assert.equal(JSON.parse(saved).gold,80);
+ click('choose-embercraft');
+ assert.match(get('message').textContent,/Embercraft/);
  click('inventory');click('debug-loot');tick(1100);
- const item=JSON.parse(saved).inventory[0].item;
+ const item=JSON.parse(saved).inventory.find(entry=>entry.item.slot==='weapon').item;
  assert.equal(get('inventory-panel').hidden,false);
- assert.match(get('inventory-panel').innerHTML,/Grid Inventory/);
+ assert.match(get('inventory-panel').innerHTML,/helm \| plain/);
+ const panelSignature=get('inventory-panel').dataset.signature;
+ const oldHTML=get('inventory-panel').innerHTML;
+ tick();
+ assert.equal(get('inventory-panel').dataset.signature,panelSignature);
+ assert.equal(get('inventory-panel').innerHTML,oldHTML);
+ const before=JSON.parse(saved).inventory.length;
+ hud.listeners.click({target:{}});
+ hud.listeners.click({target:new El()});
+ tick(1100);
+ assert.equal(JSON.parse(saved).inventory.length,before);
+ const stash=new El();stash.dataset={action:'stash',itemId:plain.id};
+ hud.listeners.click({target:stash});
+ tick(1100);
+ assert.ok(JSON.parse(saved).stash.some(item=>item.id===plain.id));
+ click('debug-loot');tick(1100);
+ const sold=JSON.parse(saved).inventory.find(row=>row.item.id===item.id).item;
+ const oldGold=JSON.parse(saved).gold;
+ const sell=new El();sell.dataset={action:'sell',itemId:sold.id};
+ hud.listeners.click({target:sell});
+ tick(1100);
+ assert.equal(JSON.parse(saved).gold,oldGold+sold.value);
+ click('debug-loot');tick(1100);
  const equip=new El();equip.dataset={action:'equip',itemId:item.id};
  hud.listeners.click({target:equip});
  tick(1100);
@@ -53,10 +79,14 @@ test('restores a saved keeper and wires movement, travel, inventory, and new run
  tick(1100);
  const location=JSON.parse(saved).destination;
  assert.ok(Math.abs(location.x-target.x)<1e-10 && Math.abs(location.y-target.y)<1e-10);
- win.keydown({key:'d'});tick();
+ click('dungeon');tick();
  assert.equal(get('zone').textContent,'Dungeon');
- click('return-marker');tick();
+ win.keydown({key:'R'});tick();
  assert.equal(get('zone').textContent,'Town Hub');
+ win.keydown({key:'D'});tick();
+ assert.equal(get('zone').textContent,'Dungeon');
+ click('return-marker');tick();assert.equal(get('zone').textContent,'Town Hub');
+ click('skill-bind-wretch');assert.match(get('message').textContent,/needs a target/);
  click('boss');tick();
  assert.equal(get('zone').textContent,'Boss Room');
  click('new-run');tick();
